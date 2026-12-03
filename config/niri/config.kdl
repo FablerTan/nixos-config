@@ -1,6 +1,7 @@
-// niri 26.04 内置默认配置，只改了两处（理由见 README 第 6、7 条坑）：
+// niri 26.04 内置默认配置，只改了三处（理由见 README 第 6、7 条坑）：
 //   1. spawn-at-startup: waybar → swaybg
 //   2. Mod+T: alacritty → @TERMINAL@（构建时替换）
+//   3. 新增 Mod+B 打开火狐（上游只给了终端和启动器）
 // 升级 niri 后若报配置错误，从 ~/.config/niri/config.kdl.hm-bak 取回新版默认配置重做。
 
 // This config is in the KDL format: https://kdl.dev
@@ -370,6 +371,7 @@ binds {
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal" { spawn "@TERMINAL@"; }
     Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
+    Mod+B hotkey-overlay-title="Open a Browser: firefox" { spawn "firefox"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.

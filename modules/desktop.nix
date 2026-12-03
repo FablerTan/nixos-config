@@ -23,6 +23,7 @@
     environment.systemPackages = with pkgs; [
       config.my.terminal.package  # Mod+T
       fuzzel              # Mod+D 启动器
+      firefox             # Mod+B 浏览器
       xwayland-satellite  # X11 程序的桥
       swaybg              # 壁纸
       swaylock            # 锁屏
