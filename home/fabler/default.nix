@@ -31,6 +31,34 @@
     force = true;
   };
 
+  # fcitx5 的输入法组。**必须显式声明**：只装 addon 是不够的，
+  # 没有这个文件时 fcitx5 的组里只有 keyboard-us，Ctrl+Space 切的是个空组，
+  # 表现出来就是"打不出中文"，而 fcitx5 进程、环境变量一切正常。
+  # （排查方法：fcitx5-remote -n，返回 keyboard-us 就说明没有中文引擎）
+  #
+  # 注意：这是只读软链，用 fcitx5-configtool 图形界面改会被下次激活覆盖；
+  # 要加引擎就改这里。
+  xdg.configFile."fcitx5/profile" = {
+    force = true;
+    text = ''
+      [Groups/0]
+      Name=Default
+      Default Layout=us
+      DefaultIM=pinyin
+
+      [Groups/0/Items/0]
+      Name=keyboard-us
+      Layout=
+
+      [Groups/0/Items/1]
+      Name=pinyin
+      Layout=
+
+      [GroupOrder]
+      0=Default
+    '';
+  };
+
   # 以后同样的方式加：
   #   xdg.configFile."ghostty/config".source = ../../config/ghostty/config;
 }
