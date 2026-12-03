@@ -44,9 +44,25 @@ nix build .#nixosConfigurations.vm.config.system.build.vm
 libepoxy 里断言崩溃。换成 NixOS 后可以直接跑
 `./result/bin/run-nixvm-vm`。
 
+它还会顺手挂两样东西：
+
+| 挂的东西 | 宿主机 | 客户机 | 用途 |
+|---|---|---|---|
+| 共享目录 | `./vm-shared/` | `/tmp/shared` | 往客户机里塞脚本；**只读可用**（客户机写不进去） |
+| 串口 | `./vm-serial.sock` | `ttyS0` | 一个真正的客户机 shell，不依赖图形界面 |
+
+串口控制台这样连（客户机 kernel 参数里有 `console=ttyS0`，systemd 会自动起 agetty）：
+
+```bash
+socat -,raw,echo=0 UNIX-CONNECT:./vm-serial.sock
+```
+
+**VM 出问题时的正确排查顺序**：图形界面靠不住就先走串口。图形层挂掉时，
+串口登录照样能跑 `journalctl`、`niri msg outputs`、看进程，不用靠截图猜。
+
 第一次会下载几十 GB 的闭包，之后改配置重启只要几秒（包都缓存了）。
 
-进桌面后先确认三件事：GDM 自动登录 → niri 起来 → `Mod+T` 打开 ghostty。
+进桌面后先确认三件事：GDM 自动登录 → niri 起来 → `Mod+T` 打开 foot。
 
 ## 真机
 
@@ -68,12 +84,21 @@ nix run github:nix-community/nixos-anywhere -- \
 
 **这会抹掉整块盘。**
 
-## 四个必踩的坑
+## 七个必踩的坑
 
 1. **flake 只认 git 已追踪的文件。** 新建文件后不 `git add`，nix 会报 `path does not exist`，而 `ls` 明明能看到。
 2. **`autoLogin` 只能写进 host 文件。** 它是全局选项，写进 `modules/` 会让真机也免密登录。
 3. **NVIDIA 绝不能进 VM 的 import。** VM 没有那块卡，配了会让 niri 黑屏退出。
 4. **`/boot` 会满。** ESP 只有 1022M，`configurationLimit = 10` 是保命的，删掉它迟早进不去回滚菜单。
+5. **home-manager 激活失败是「静默」的。** 只要 `~/.config` 下有同名文件没人管，激活就报 `would be clobbered` 退出，结果是**所有**用户级配置和包都不落地，而桌面照常进得去。判断方法：`ls ~/.local/state/nix/profiles/` 为空就是没激活成功。已经给 niri 配置加了 `force = true`，并用 `backupFileExtension = "hm-bak"` 兜底。
+6. **niri 的默认配置会随版本变，抄旧版会整份失效。** 用到已删除的 action（例如 26.04 不再有 `move-column-to-new-workspace-above`）时，解析失败 → niri 直接退出 → 屏幕停在启动文字的最后一帧。校验办法（宿主机上就能跑，不用开 VM）：
+
+   ```bash
+   /nix/store/*-niri-*/bin/niri validate -c config/niri/config.kdl
+   ```
+
+   报 `config is valid` 才算过。要拿当前版本的默认配置，最省事的是让 niri 自己生成（删掉配置文件启动一次），再从 `~/.config/niri/config.kdl.hm-bak` 取回。
+7. **VM 的 GPU 是 virgl，OpenGL 版本低于 ghostty 要求的 4.3。** ghostty 会 `failed to create EGL context err=error.BadMatch` 启动即崩；而 niri 的 tty 后端明确拒绝软件渲染器（`software EGL renderers are skipped`），所以**不能**用 `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe` 全局兜底——那会让 niri 一个输出都没有。终端因此选 foot（CPU 绘制，两边都不挑）。真机有真显卡，想换回 ghostty 只需改 `modules/desktop.nix` 和 niri 配置里 `Mod+T` 两处。
 
 ## 下一步可以加什么
 
