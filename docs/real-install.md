@@ -3,6 +3,9 @@
 目标机器 `fabler`：i7-14700KF / RTX 4070 / 954 GB NVMe（`/dev/nvme0n1`）。
 目前跑 Arch，**整盘替换，不保留**。整个过程约 40 分钟，其中一半在等下载。
 
+装机当天这台机器已经没系统了，**用手机或另一台设备打开这个文件的在线版照着做**：
+<https://github.com/FablerTan/nixos-config/blob/main/docs/real-install.md>
+
 先说清楚一件事：**唯一不可逆的是第 4 步分区**，在那之前每一步都能反悔。
 
 ---
@@ -171,7 +174,7 @@ sudo nixos-generate-config --root /mnt
 ## 7. 把仓库拉下来，换上真的硬件文件
 
 ```bash
-git clone <你的仓库地址> ~/nixos-config
+git clone https://github.com/FablerTan/nixos-config.git ~/nixos-config
 cp /mnt/etc/nixos/hardware-configuration.nix ~/nixos-config/hosts/fabler/hardware-configuration.nix
 cd ~/nixos-config && git add -A && git status
 ```
