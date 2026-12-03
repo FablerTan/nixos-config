@@ -23,6 +23,7 @@ flake.lock                    版本锁，nix 生成，必须提交
 
 1. **换一台机器还成立吗？** 成立就进 `modules/`
 2. **是这台机器独有的硬件事实吗？** 是就进 `hosts/<机器>/`
+3. **同一份配置文件只差一个值？** 在 `modules/` 里开选项，配置文件写占位符，构建时替换（范例：`options.my.terminal` + niri 配置里的 `@TERMINAL@`）
 
 ## 验证（不下载、不构建，几秒出结果）
 
@@ -98,7 +99,7 @@ nix run github:nix-community/nixos-anywhere -- \
    ```
 
    报 `config is valid` 才算过。要拿当前版本的默认配置，最省事的是让 niri 自己生成（删掉配置文件启动一次），再从 `~/.config/niri/config.kdl.hm-bak` 取回。
-7. **VM 的 GPU 是 virgl，OpenGL 版本低于 ghostty 要求的 4.3。** ghostty 会 `failed to create EGL context err=error.BadMatch` 启动即崩；而 niri 的 tty 后端明确拒绝软件渲染器（`software EGL renderers are skipped`），所以**不能**用 `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe` 全局兜底——那会让 niri 一个输出都没有。终端因此选 foot（CPU 绘制，两边都不挑）。真机有真显卡，想换回 ghostty 只需改 `modules/desktop.nix` 和 niri 配置里 `Mod+T` 两处。
+7. **VM 的 GPU 是 virgl，OpenGL 版本低于 ghostty 要求的 4.3。** ghostty 会 `failed to create EGL context err=error.BadMatch` 启动即崩；而 niri 的 tty 后端明确拒绝软件渲染器（`software EGL renderers are skipped`），所以**不能**用 `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe` 全局兜底——那会让 niri 一个输出都没有。所以终端做成**每台机器的选项**（`options.my.terminal`）：VM 用 foot（CPU 绘制，不挑 GL），真机用 ghostty。niri 配置里写占位符 `@TERMINAL@`，home-manager 构建时用 `replaceStrings` 换成该机器的值——这样只维护一份配置。
 
 ## 下一步可以加什么
 

@@ -10,6 +10,12 @@
 
   networking.hostName = "fabler";
 
+  # 真机有 RTX 4070（OpenGL 4.6），ghostty 正常。
+  my.terminal = {
+    command = "ghostty";
+    package = pkgs.ghostty;
+  };
+
   # ESP 只有 1022M，而每代 kernel+initrd（含 NVIDIA）约 70–90MB。
   # 不限制代数，几个月后就会把 /boot 写满、连回滚菜单都进不去。
   boot.loader.systemd-boot.configurationLimit = 10;

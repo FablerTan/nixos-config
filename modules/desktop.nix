@@ -1,5 +1,22 @@
 { config, lib, pkgs, ... }:
 {
+  # ---------------- 每台机器可选的终端 ----------------
+  # 为什么做成选项而不是写死：终端是少数"换台机器就该换"的东西。
+  # VM 的 GPU 是 virgl，OpenGL 版本低于 ghostty 要求的 4.3，ghostty 会
+  # 在 eglCreateContext 阶段就 EGL_BAD_MATCH 崩掉；真机的 RTX 4070 是
+  # OpenGL 4.6，ghostty 完全正常。所以 VM 用 foot（CPU 绘制，不挑 GL），
+  # 真机用 ghostty。具体值写在 hosts/*/configuration.nix 里。
+  options.my.terminal = {
+    command = lib.mkOption {
+      type = lib.types.str;
+      description = "Mod+T 打开的终端命令名";
+    };
+    package = lib.mkOption {
+      type = lib.types.package;
+      description = "上面那个命令对应的包，装进 systemPackages";
+    };
+  };
+
   # ---------------- 合成器 ----------------
   programs.niri = {
     enable = true;
@@ -21,12 +38,7 @@
 
   # ---------------- 桌面里至少要能用的东西 ----------------
   environment.systemPackages = with pkgs; [
-    # 终端选 foot 而不是 ghostty/alacritty：foot 用 CPU（pixman）绘制，
-    # 完全不依赖 OpenGL。这台 VM 的 GPU 是 virgl，给客户机的 OpenGL 版本
-    # 低于 ghostty 需要的 4.3，ghostty 会 EGL_BAD_MATCH 启动即崩；而 niri
-    # 自己又明确拒绝软件渲染器（software EGL renderers are skipped），所以
-    # 不能用 llvmpipe 全局兜底。foot 两头都不挑。
-    foot                # Mod+T 终端
+    config.my.terminal.package  # Mod+T 终端（每台机器不同，见上面的选项）
     fuzzel              # Mod+D 启动器
     xwayland-satellite  # X11 程序（Steam/Proton、部分 Electron）的桥
     swaybg              # 壁纸

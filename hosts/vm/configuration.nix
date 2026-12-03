@@ -9,6 +9,13 @@
 
   networking.hostName = "nixvm";
 
+  # VM 的 GPU 是 virgl，OpenGL 版本低于 ghostty 要求的 4.3，所以用 foot
+  # （CPU 绘制，不依赖 GL）。真机用 ghostty，见 hosts/fabler。
+  my.terminal = {
+    command = "foot";
+    package = pkgs.foot;
+  };
+
   # 这台机器无人值守，开机直接进桌面，省得每次输密码
   services.displayManager.autoLogin = {
     enable = true;
