@@ -43,6 +43,59 @@ ping -c1 nixos.org
 
 后面 `nixos-install` 要下载 1 GB 以上，没网走不下去。
 
+### 3.1 网络要走代理怎么办
+
+先分清两件事：**GitHub 基本是硬门槛**——flake 的 nixpkgs 输入是 `github:NixOS/nixpkgs`，开机时要现场从 github.com 拉 tarball，国内直连经常断；`cache.nixos.org` 一般连得上（Cloudflare），只是慢。所以「靠国内镜像绕开代理」这条路走不通，装机时最好有一个能用的代理。
+
+**方式一：旁路由做透明代理（推荐）**
+
+把本机的**默认网关和 DNS 都指向旁路由**，剩下的交给它，nix 完全不需要环境变量。
+
+```bash
+ip a                      # 记下网卡名和本网段，比如 192.168.1.0/24
+ip route                  # 看现在的默认网关是谁
+sudo nmtui                # 编辑连接 → IPv4 → 手动 → 网关和 DNS 都填旁路由 IP
+```
+
+先临时试一下（不改连接配置，重启即恢复）：
+
+```bash
+sudo ip route replace default via 192.168.1.2
+echo 'nameserver 192.168.1.2' | sudo tee /etc/resolv.conf
+```
+
+然后**三条都通才能往下走**：
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' https://github.com
+curl -sS -o /dev/null -w '%{http_code}\n' https://cache.nixos.org/nix-cache-info
+git ls-remote https://github.com/NixOS/nixpkgs HEAD >/dev/null && echo GIT-OK
+```
+
+前两条要出 `200`。第三条是重点：它模拟的正是 flake 拉输入的动作，只 ping 通不算数。
+
+**方式二：只有 HTTP/SOCKS 端口，没有透明代理**
+
+这种情况下只在 shell 里 `export` 是不够的。**nix 的下载是 `nix-daemon` 那个进程干的，它不继承你 shell 的环境变量**，典型症状是「flake 求值通了，一开始下载就卡死」。得单独给守护进程设一份：
+
+```bash
+export http_proxy=http://192.168.1.2:7890
+export https_proxy=$http_proxy
+export all_proxy=socks5://192.168.1.2:7890      # 可选
+
+sudo systemctl set-environment http_proxy=$http_proxy https_proxy=$http_proxy
+sudo systemctl restart nix-daemon
+sudo systemctl show-environment | grep -i proxy  # 确认守护进程那边也拿到了
+
+git config --global http.proxy $http_proxy        # 让 git clone 也走代理
+```
+
+之后用 `sudo` 跑的命令要带 `-E`（`sudo -E nixos-install ...`），否则 sudo 会把环境变量清掉。
+
+**装完之后**：新系统第一次开机，NetworkManager 会重新从主路由拿 DHCP，代理就没了。在桌面里把那个连接的网关/DNS 改回旁路由即可，一次性的事，不用改 flake。
+
+日常 `nixos-rebuild` 想更快，可以在配置里加国内镜像的 `nix.settings.substituters`（USTC / 交大等都有 `cache.nixos.org` 的镜像），那是优化项，等系统跑起来再加。
+
 ## 4. 分区（唯一不可逆的一步）
 
 ```bash
@@ -160,6 +213,7 @@ sudo reboot      # 记得拔 U 盘
 |---|---|
 | 分区/格式化搞错了 | 还没 `nixos-install` 就重来一遍第 4 步；数据已经没了，但盘还能重装 |
 | 装到一半断网 | 直接重跑 `nixos-install`，已下载的包在 `/mnt/nix/store`，不会重下 |
+| 卡在 `copying path ...` 不动，或 flake 输入下载超时 | 没连上 github。回 3.1 跑那三条验证；用方式二的话确认 `sudo systemctl show-environment` 里有 `http_proxy`，没有就重新 `set-environment` + 重启 `nix-daemon` |
 | 开机进了 GRUB 报错 | ESP 上残留着旧 Arch 的 GRUB 引导项。BIOS 里把 `Linux Boot Manager` 调到第一位；或在 live ISO 里 `efibootmgr -v` 看、`efibootmgr -b 000X -B` 删掉旧项 |
 | 卡在启动文字最后一帧 | 和 VM 里那次一样，多半是 niri 配置解析失败。`Ctrl+Alt+F2` 上 tty，`niri validate -c ~/.config/niri/config.kdl` |
 
