@@ -54,25 +54,25 @@ ping -c1 nixos.org
 先查清三件事：
 
 ```bash
-ip -4 a                    # 本机地址/网段，比如 192.168.1.23/24
+ip -4 a                    # 本机地址/网段：192.168.31.0/24
 ip route | grep default    # 现在的默认网关（主路由）
 ip neigh                   # 邻居表，旁路由通常在这里能看见
 ```
 
-`*.*.*.2` / `*.*.*.254` 这类地址一般是旁路由；拿不准就去主路由的 DHCP 客户端列表里核对。
+本机网络：主路由 `192.168.31.1`，**Clash 旁路由 `192.168.31.122`**（下面的命令已按这个填好，不用再改）。
 
 DNS 用 NetworkManager 改，**不要手改 `/etc/resolv.conf`**——那是 NM 生成的文件，随时会被覆盖：
 
 ```bash
 nmcli -t -f NAME con show --active        # 拿连接名，例如 "Wired connection 1"
-sudo nmcli con mod "<连接名>" ipv4.dns 192.168.1.2 ipv4.ignore-auto-dns yes
+sudo nmcli con mod "<连接名>" ipv4.dns 192.168.31.122 ipv4.ignore-auto-dns yes
 sudo nmcli con up "<连接名>"
 ```
 
 网关这一句只能手工加（DHCP 模式下 NetworkManager 不允许指定网关，`ipv4.gateway` 只对静态地址生效）：
 
 ```bash
-sudo ip route replace default via 192.168.1.2
+sudo ip route replace default via 192.168.31.122
 ```
 
 然后**三条都通才能往下走**：
@@ -92,9 +92,9 @@ git ls-remote https://github.com/NixOS/nixpkgs HEAD >/dev/null && echo GIT-OK
 这种情况下只在 shell 里 `export` 是不够的。**nix 的下载是 `nix-daemon` 那个进程干的，它不继承你 shell 的环境变量**，典型症状是「flake 求值通了，一开始下载就卡死」。得单独给守护进程设一份：
 
 ```bash
-export http_proxy=http://192.168.1.2:7890
+export http_proxy=http://192.168.31.122:7890
 export https_proxy=$http_proxy
-export all_proxy=socks5://192.168.1.2:7890      # 可选
+export all_proxy=socks5://192.168.31.122:7890    # 可选
 
 sudo systemctl set-environment http_proxy=$http_proxy https_proxy=$http_proxy
 sudo systemctl restart nix-daemon
@@ -105,7 +105,16 @@ git config --global http.proxy $http_proxy        # 让 git clone 也走代理
 
 之后用 `sudo` 跑的命令要带 `-E`（`sudo -E nixos-install ...`），否则 sudo 会把环境变量清掉。
 
-**装完之后**：新系统第一次开机，NetworkManager 会重新从主路由拿 DHCP，代理就没了。在桌面里把那个连接的网关/DNS 改回旁路由即可，一次性的事，不用改 flake。
+**装完之后**：新系统第一次开机，NetworkManager 会重新从主路由 `192.168.31.1` 拿 DHCP，代理就没了。进桌面后跑一遍同样的三句（连接名可能是 `Wired connection 1` 或你的 WiFi SSID）：
+
+```bash
+nmcli -t -f NAME con show --active
+sudo nmcli con mod "<连接名>" ipv4.dns 192.168.31.122 ipv4.ignore-auto-dns yes
+sudo nmcli con up "<连接名>"
+sudo ip route replace default via 192.168.31.122
+```
+
+这条命令是临时的，重启会丢。想固化就 `nmtui` 填静态地址：IP 挑 DHCP 池之外的（比如 `192.168.31.240/24`），网关和 DNS 都填 `192.168.31.122`。这是一次性的网络设置，不进 flake。
 
 日常 `nixos-rebuild` 想更快，可以在配置里加国内镜像的 `nix.settings.substituters`（USTC / 交大等都有 `cache.nixos.org` 的镜像），那是优化项，等系统跑起来再加。
 
