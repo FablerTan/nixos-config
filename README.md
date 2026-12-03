@@ -85,7 +85,7 @@ nix run github:nix-community/nixos-anywhere -- \
 
 **这会抹掉整块盘。**
 
-## 十个必踩的坑
+## 九个必踩的坑
 
 1. **flake 只认 git 已追踪的文件。** 新建文件后不 `git add`，nix 会报 `path does not exist`，而 `ls` 明明能看到。
 2. **`autoLogin` 只能写进 host 文件。** 它是全局选项，写进 `modules/` 会让真机也免密登录。
@@ -100,15 +100,16 @@ nix run github:nix-community/nixos-anywhere -- \
 
    报 `config is valid` 才算过。要拿当前版本的默认配置，最省事的是让 niri 自己生成（删掉配置文件启动一次），再从 `~/.config/niri/config.kdl.hm-bak` 取回。
 7. **VM 的 GPU 是 virgl，OpenGL 版本低于 ghostty 要求的 4.3。** ghostty 会 `failed to create EGL context err=error.BadMatch` 启动即崩；而 niri 的 tty 后端明确拒绝软件渲染器（`software EGL renderers are skipped`），所以**不能**用 `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe` 全局兜底——那会让 niri 一个输出都没有。所以终端做成**每台机器的选项**（`options.my.terminal`）：VM 用 foot（CPU 绘制，不挑 GL），真机用 ghostty。niri 配置里写占位符 `@TERMINAL@`，home-manager 构建时用 `replaceStrings` 换成该机器的值——这样只维护一份配置。
-8. **fcitx5 只装 addon 不出中文。** 输入法引擎必须出现在 `~/.config/fcitx5/profile` 的组里，否则组内只有 `keyboard-us`，`Ctrl+Space` 切的是空组。判断方法：`fcitx5-remote -n`，返回 `keyboard-us` 就是没配好（此时进程、`GTK_IM_MODULE` 全都正常，只有输入法本身没引擎）。现在这份 profile 由 home-manager 写入，要加引擎（比如 rime）就改 `home/fabler/default.nix`。
+8. **fcitx5 有两个独立的坑**（进程和 `GTK_IM_MODULE` 全都正常时也要查这两处）：
+   - **引擎不在输入法组里**：只装 addon 不会自动进组，组内只有 `keyboard-us`。判断：`fcitx5-remote -n` 返回 `keyboard-us`。修法：声明 `~/.config/fcitx5/profile`（已由 home-manager 写入，加引擎改 `home/fabler/default.nix`）。
+   - **切换键不会自己送达**：`zwp_input_method_v2` 不保证合成器把按键转发给输入法。验证引擎本身：`fcitx5-remote -o`（激活）和 `-t`（切换）能在 `pinyin` / `keyboard-us` 之间切，就说明引擎没问题，缺的只是切换键。要用时在 niri 配置里加一行：`Ctrl+Space { spawn-sh "fcitx5-remote -t"; }`（当前故意没加，因为暂不使用中文输入，加上会占掉全局 `Ctrl+Space`）。
 9. **同一个模块里既有 `options` 又有普通配置，必须包在 `config = { ... };` 里。** 顶层出现 `options` 之后，`environment` / `programs` / `services` 这些不能继续平铺，否则报 `unsupported attribute 'environment'`。范例见 `modules/desktop.nix`。
-10. **Wayland 下 Ctrl+Space 不会自己到 fcitx5。** `zwp_input_method_v2` 不保证合成器把按键转发给输入法，所以 niri 里要自己绑：`Ctrl+Space { spawn-sh "fcitx5-remote -t"; }`。判断输入法是否真的坏了，用 `fcitx5-remote -o`（激活成 pinyin）和 `-t`（切换）单独验证——能切换说明引擎没问题，缺的只是切换键。
 
 ## 下一步可以加什么
 
 | 想加的东西 | 落点 |
 |---|---|
-| ghostty / niri 的配置文件 | `home/fabler/default.nix` 的 `xdg.configFile` |
+| ghostty 配置、终端主题 | `home/fabler/default.nix` 的 `xdg.configFile` |
 | Steam、gamemode、gamescope | 新建 `modules/gaming.nix`，只在真机 import |
 | waybar、主题、字体替换 | 纯用户级配置，不影响系统构建 |
 | 密钥管理（agenix） | 等真有需要加密的东西 |

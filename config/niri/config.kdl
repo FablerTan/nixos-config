@@ -1,16 +1,8 @@
-// ---------------------------------------------------------------
-// 这份文件 = niri 26.04 内置的默认配置，只改了两处：
-//   1. spawn-at-startup: waybar → swaybg（我们没装 waybar）
-//   2. Mod+T: alacritty → 占位符（由 home-manager 构建时填成该机器的终端，
-//      见 home/fabler/default.nix 和 options.my.terminal）
-//
-// 为什么整份照抄：niri 的默认配置会随版本变，手写容易用到已删除的
-// action（例如旧版的 move-column-to-new-workspace-above 在 26.04 已不是
-// 合法值），会让整份配置解析失败、niri 直接退出。
-//
-// 升级 niri 后如果它报配置错误，最省事的做法是从客户机/真机上把
-// niri 重新生成的默认配置取回来，再重做上面两处改动。
-// ---------------------------------------------------------------
+// niri 26.04 内置默认配置，只改了两处（理由见 README 第 6、7 条坑）：
+//   1. spawn-at-startup: waybar → swaybg
+//   2. Mod+T: alacritty → @TERMINAL@（构建时替换）
+// 升级 niri 后若报配置错误，从 ~/.config/niri/config.kdl.hm-bak 取回新版默认配置重做。
+
 // This config is in the KDL format: https://kdl.dev
 // "/-" comments out the following node.
 // Check the wiki for a full description of the configuration:
@@ -378,10 +370,6 @@ binds {
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal" { spawn "@TERMINAL@"; }
     Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
-    // 输入法切换。Wayland 下合成器不会把 Ctrl+Space 转发给 fcitx5，
-    // 所以要在这一层自己绑：直接调 fcitx5 的 IPC 切一下激活状态。
-    // 代价是 Ctrl+Space 从此不再传给应用（VSCode 之类的补全键需要另改）。
-    Ctrl+Space { spawn-sh "fcitx5-remote -t"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
