@@ -85,7 +85,7 @@ nix run github:nix-community/nixos-anywhere -- \
 
 **这会抹掉整块盘。**
 
-## 九个必踩的坑
+## 十个必踩的坑
 
 1. **flake 只认 git 已追踪的文件。** 新建文件后不 `git add`，nix 会报 `path does not exist`，而 `ls` 明明能看到。
 2. **`autoLogin` 只能写进 host 文件。** 它是全局选项，写进 `modules/` 会让真机也免密登录。
@@ -104,6 +104,8 @@ nix run github:nix-community/nixos-anywhere -- \
    - **引擎不在输入法组里**：只装 addon 不会自动进组，组内只有 `keyboard-us`。判断：`fcitx5-remote -n` 返回 `keyboard-us`。修法：声明 `~/.config/fcitx5/profile`（已由 home-manager 写入，加引擎改 `home/fabler/default.nix`）。
    - **切换键不会自己送达**：`zwp_input_method_v2` 不保证合成器把按键转发给输入法。验证引擎本身：`fcitx5-remote -o`（激活）和 `-t`（切换）能在 `pinyin` / `keyboard-us` 之间切，就说明引擎没问题，缺的只是切换键。要用时在 niri 配置里加一行：`Ctrl+Space { spawn-sh "fcitx5-remote -t"; }`（当前故意没加，因为暂不使用中文输入，加上会占掉全局 `Ctrl+Space`）。
 9. **同一个模块里既有 `options` 又有普通配置，必须包在 `config = { ... };` 里。** 顶层出现 `options` 之后，`environment` / `programs` / `services` 这些不能继续平铺，否则报 `unsupported attribute 'environment'`。范例见 `modules/desktop.nix`。
+
+10. **home-manager 的 `home.sessionPath` 在 NixOS 上默认是死配置。** 它只会写进 `/etc/profiles/per-user/<user>/etc/profile.d/hm-session-vars.sh`，而 NixOS 的 `/etc/profile` 只 source 自己的 `set-environment`，**不会** source 这个文件。结果是 `~/.npm-global/bin` 根本不在 `PATH` 里，npm 全局装的东西（`dsh`）一律 `command not found`，图形会话里开的终端同样中招。已在 `modules/base.nix` 用 `environment.extraInit` 补了一行 source（`extraInit` 会拼进 `set-environment`，tty 和图形会话一起生效）。验证：`echo $PATH | tr : '\n' | head -2`，第一行应该是 `/home/fabler/.npm-global/bin`。
 
 ## 下一步可以加什么
 

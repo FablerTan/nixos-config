@@ -37,6 +37,18 @@
   };
   nixpkgs.config.allowUnfree = true;   # Steam / NVIDIA 驱动都需要
 
+  # ---------------- 环境变量 ----------------
+  # home-manager 把 home.sessionPath 写进 /etc/profiles/per-user/<user>/
+  # etc/profile.d/hm-session-vars.sh，但 NixOS 的 /etc/profile 不会去 source
+  # 它（只有它自己的 set-environment）。于是 ~/.npm-global/bin 这类目录在
+  # 所有 shell 里都缺失，npm 全局装的命令（dsh）会 command not found。
+  # extraInit 会被拼进 set-environment，图形会话和 tty 都继承，一次修好。
+  environment.extraInit = ''
+    if [ -n "''${USER:-}" ] && [ -r "/etc/profiles/per-user/''${USER}/etc/profile.d/hm-session-vars.sh" ]; then
+      . "/etc/profiles/per-user/''${USER}/etc/profile.d/hm-session-vars.sh"
+    fi
+  '';
+
   # ---------------- 图形 / 音频 / 外设 ----------------
   # 这一行是 Wayland 合成器的前提：没有 EGL/Vulkan，niri 会直接退出
   hardware.graphics.enable = true;
