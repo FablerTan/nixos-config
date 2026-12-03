@@ -25,6 +25,7 @@
 | `/boot` 满、引导菜单进不去 | systemd-boot 每代存一份 kernel+initrd | 保留 `configurationLimit = 10`；`nix-collect-garbage --delete-older-than 14d` |
 | `nixos-rebuild` 卡在 `copying path` / flake 输入超时 | 连不上 github 或 cache | 见 `docs/real-install.md` 3.1；nix-daemon 不继承 shell 代理，要 `systemctl set-environment` |
 | 下载慢 | 未用镜像 | 可加 `nix.settings.substituters`（USTC/交大），属优化项 |
+| `git commit` 报「作者身份未知」 | 新系统没配 user.name/email | 从 `git log` 取历史身份，仓库级 `git config`；与 push 凭据无关 |
 | `sudo` 报 `no new privileges` 标志阻止 | DSH 沙箱用 no_new_privs 启动命令 | agent 改用 `nix build`；`switch` 命令交用户执行 |
 | 用户说没装某命令，agent 却 `command -v` 得到 `/nix/store/...` | 那是 DSH 运行时注入的 PATH，不是系统包 | 查 `/run/current-system/sw/bin/<cmd>`、`/etc/profiles/per-user/fabler/bin/<cmd>` |
 | `nix eval` 报 `opening lock file .../.cache/nix/... Read-only file system` | agent 沙箱只允许写工作区 | `XDG_CACHE_HOME=/tmp/nix-cache nix eval ...`；`scripts/verify.sh` 已自动降级 |

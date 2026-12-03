@@ -116,6 +116,21 @@ sudo nix-collect-garbage -d               # 删掉所有旧 generation，会失�
 
 `/boot` 快满时先看 `ls /boot/loader/entries | wc -l` 和 `boot.loader.systemd-boot.configurationLimit`，不要直接删 `/boot` 里的文件。
 
+## 9.5 提交与推送
+
+本仓库历史身份是 `fabler <fabler_2@163.com>`，新机器上先设仓库级配置（别用 `--global`）：
+
+```bash
+git config user.name 'fabler'
+git config user.email 'fabler_2@163.com'
+git add <改动的文件>
+git commit -m '<类型>：<一句话>'      # 沿用「配置：/文档：/技能：」前缀
+git push origin main
+git ls-remote origin main            # 确认真的是远端 HEAD
+```
+
+推送凭据由 gh 的 credential helper 提供（`gh auth setup-git`）；`gh auth status` 能过就说明 token 还在。
+
 ## 10. 诊断命令
 
 ```bash
