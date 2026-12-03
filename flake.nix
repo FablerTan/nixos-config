@@ -26,6 +26,10 @@
           {
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
+            # 万一 ~/.config 下已经有同名文件（比如程序自己生成的），
+            # 改名为 *.hm-bak 而不是让整个激活失败——激活失败会连带
+            # 所有包和所有配置文件都不落地，症状非常隐蔽。
+            home-manager.backupFileExtension = "hm-bak";
             home-manager.users.fabler = import ./home/fabler;
           }
         ];
