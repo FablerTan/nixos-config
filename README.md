@@ -18,6 +18,7 @@ home/
   fabler/default.nix          home-manager：~/.config 里的东西
 docs/
   real-install.md             真机安装完整流程（装机时照着做）
+.dsh/skills/nixos-config/     agent 用的 NixOS 配置技能（铁律/流程/排障/经验库）
 flake.lock                    版本锁，nix 生成，必须提交
 ```
 
