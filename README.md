@@ -16,10 +16,12 @@ hosts/
   fabler/                     真机：configurationLimit + NVIDIA
 home/
   fabler/default.nix          home-manager：~/.config 里的东西
+docs/
+  real-install.md             真机安装完整流程（装机时照着做）
 flake.lock                    版本锁，nix 生成，必须提交
 ```
 
-判断某个配置写在哪，只有两条规则：
+判断某个配置写在哪，只有三条规则：
 
 1. **换一台机器还成立吗？** 成立就进 `modules/`
 2. **是这台机器独有的硬件事实吗？** 是就进 `hosts/<机器>/`
@@ -67,23 +69,11 @@ socat -,raw,echo=0 UNIX-CONNECT:./vm-serial.sock
 
 ## 真机
 
-**第 0 步是生成硬件文件**，`hosts/fabler/hardware-configuration.nix` 现在是占位：
+完整流程在 [`docs/real-install.md`](docs/real-install.md)：分区 → 格式化 → 生成硬件文件 → 安装 → 验证清单 → 出错怎么退。装机时照着做，别凭记忆。
 
-```bash
-# 在 live ISO 里
-sudo nixos-generate-config --root /mnt
-# 把生成的 /mnt/etc/nixos/hardware-configuration.nix 拷回仓库，覆盖占位文件
-git add -A && git commit -m "fabler: 真实 hardware-configuration"
-```
+一句话版本：U 盘启动 live ISO → `sgdisk` 分区（ESP 2G + swap 8G + 其余全给根）→ 格式化挂到 `/mnt` → `nixos-generate-config --root /mnt` 覆盖掉 `hosts/fabler/hardware-configuration.nix` 里的占位内容 → `nixos-install --root /mnt --flake .#fabler`。**整块盘会被抹掉。**
 
-然后：
-
-```bash
-nix run github:nix-community/nixos-anywhere -- \
-  --flake .#fabler --target-host root@<IP>
-```
-
-**这会抹掉整块盘。**
+不用 `nixos-anywhere`：那是远程无头装机的工具，自己也不负责分区；坐在机器前面用 `nixos-install` 步数更少、报错看得见。理由写在文档末尾。
 
 ## 十个必踩的坑
 
