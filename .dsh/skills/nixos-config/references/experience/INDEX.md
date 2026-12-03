@@ -9,6 +9,7 @@
 | 2026-12-03 | agent shell 能跑 gh 不代表系统装了（DSH 注入 PATH） | dsh / 诊断 | [2026-12-03-dsh-path-false-positive.md](2026-12-03-dsh-path-false-positive.md) |
 | 2026-12-03 | 沙箱 no_new_privs 阻止 sudo，agent 无法自行 switch | dsh / 沙箱 | [2026-12-03-sudo-blocked-in-sandbox.md](2026-12-03-sudo-blocked-in-sandbox.md) |
 | 2026-12-03 | git commit 报「作者身份未知」，与 push 凭据是两件事 | git | [2026-12-03-git-identity-and-push.md](2026-12-03-git-identity-and-push.md) |
+| 2026-12-03 | HM 走 NixOS 模块时没有 ~/.local/state/nix/profiles/home-manager | home-manager | [2026-12-03-hm-profile-location.md](2026-12-03-hm-profile-location.md) |
 
 ## 说明
 

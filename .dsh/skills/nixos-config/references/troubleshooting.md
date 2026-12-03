@@ -13,7 +13,7 @@
 | `hash mismatch` | 固定输出的 hash 变了（上游更新或写错） | 确认来源可信后按提示更新 `hash`，或改用 `fetchFromGitHub` + `lib.fakeHash` 先跑一次取真值 |
 | `infinite recursion encountered` | `config` 引用自身导致循环，常见于 overlay 里 `pkgs` 与 `nixpkgs.overlays` 互引 | 用 `final: prev:` 并避免在 overlay 内读 `config` |
 | home-manager 报 `would be clobbered` 并整次退出 | `~/.config` 已有同名文件且未声明 `force` | 加 `force = true`；或用 `home-manager.backupFileExtension` 兜底（已配 `hm-bak`） |
-| 桌面正常但新装命令 `command not found`，HM 的包全没生效 | 激活失败是静默的 | `ls ~/.local/state/nix/profiles/` 为空 = 没激活；找 `would be clobbered` 那行 |
+| 桌面正常但新装命令 `command not found`，HM 的包全没生效 | 激活失败是静默的 | 本仓库查 `/etc/profiles/per-user/fabler`（系统代管）；standalone 才查 `~/.local/state/nix/profiles/home-manager`。见 [experience/2026-12-03-hm-profile-location.md](experience/2026-12-03-hm-profile-location.md) |
 | `~/.npm-global/bin` 不在 PATH | `home.sessionPath` 在 NixOS 上不生效 | 已用 `environment.extraInit` source HM 的 `hm-session-vars.sh`；不要删那段 |
 | 启动卡在文字最后一帧，进不了桌面 | niri 配置解析失败（用了已删除的 action） | `niri validate -c ~/.config/niri/config.kdl`；tty 下 `Ctrl+Alt+F2` |
 | niri 起不来且无任何输出 | tty 后端会跳过软件渲染器，全局 `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe` 是毒药 | 别用软件渲染兜底；VM 换 CPU 绘制的 foot，真机用 ghostty |
