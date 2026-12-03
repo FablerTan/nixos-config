@@ -21,7 +21,12 @@
 
   # ---------------- 桌面里至少要能用的东西 ----------------
   environment.systemPackages = with pkgs; [
-    ghostty             # Mod+T 终端
+    # 终端选 foot 而不是 ghostty/alacritty：foot 用 CPU（pixman）绘制，
+    # 完全不依赖 OpenGL。这台 VM 的 GPU 是 virgl，给客户机的 OpenGL 版本
+    # 低于 ghostty 需要的 4.3，ghostty 会 EGL_BAD_MATCH 启动即崩；而 niri
+    # 自己又明确拒绝软件渲染器（software EGL renderers are skipped），所以
+    # 不能用 llvmpipe 全局兜底。foot 两头都不挑。
+    foot                # Mod+T 终端
     fuzzel              # Mod+D 启动器
     xwayland-satellite  # X11 程序（Steam/Proton、部分 Electron）的桥
     swaybg              # 壁纸
