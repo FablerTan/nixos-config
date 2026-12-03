@@ -36,8 +36,13 @@ nix eval .#nixosConfigurations.vm.config.system.build.toplevel.drvPath
 
 ```bash
 nix build .#nixosConfigurations.vm.config.system.build.vm
-./result/bin/run-nixos-vm
+./run-vm.sh
 ```
+
+`run-vm.sh` 只是给 QEMU 补两个环境变量：Nix 编译的 QEMU 在 Arch 上
+找不到显卡驱动（它去 NixOS 的 `/run/opengl-driver` 找），不补就会在
+libepoxy 里断言崩溃。换成 NixOS 后可以直接跑
+`./result/bin/run-nixvm-vm`。
 
 第一次会下载几十 GB 的闭包，之后改配置重启只要几秒（包都缓存了）。
 
