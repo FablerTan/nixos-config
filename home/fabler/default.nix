@@ -4,7 +4,17 @@
   home.homeDirectory = "/home/fabler";
   home.stateVersion = "26.11";   # 同 system.stateVersion：定下后不要改
 
-  home.packages = with pkgs; [ ripgrep fd jq btop ];
+  # nodejs_24 是 DSH 的运行环境（engines 要求 ^24.22.3，nixpkgs 正好 24.22.3）
+  home.packages = with pkgs; [ ripgrep fd jq btop nodejs_24 ];
+
+  # DSH 用 npm 装到用户目录，不放进系统闭包：它更新频繁，锁进 Nix store 就得
+  # 天天改 hash。Nix store 里的 npm 前缀是只读的，所以必须把前缀指到 home 下，
+  # 再把 bin 加进 PATH。之后 `npm install -g @deepseek-ai/dsh` 就能用。
+  home.sessionPath = [ "$HOME/.npm-global/bin" ];
+  home.file.".npmrc" = {
+    text = "prefix=${config.home.homeDirectory}/.npm-global\n";
+    force = true;
+  };
 
   # niri 配置。force = true 是必须的（niri 会自己生成同名文件，见 README 第 5 条坑）。
   # @TERMINAL@ 在构建时换成该机器的终端（README 第 7 条坑）。
