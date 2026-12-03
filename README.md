@@ -1,69 +1,81 @@
-# 最小可跑的 NixOS 骨架
+# fabler 的 NixOS 配置
 
-**用途**：先在 Arch 上把 NixOS 的配置构建成一台 VM 看效果，再拿去装真机。
+先在 Arch 上用 Nix 构建一台 VM 看效果，真机等 VM 验过再装。
 
 ## 目录
 
 ```
-flake.nix                          入口：钉住 nixpkgs 版本，声明有哪台机器
-hosts/vm/configuration.nix         这台机器的声明（软件、服务、用户）
-hosts/vm/hardware-configuration.nix 这台机器的硬件事实（磁盘、驱动、内核模块）
-flake.lock                         版本锁 —— 由 nix 自动生成，必须提交进 git
+flake.nix                     入口：钉住 nixpkgs / home-manager，声明有哪几台机器
+modules/
+  base.nix                    两机共用：引导、时区、用户、Nix 设置、图形/音频
+  desktop.nix                 niri + GDM + 终端/启动器/portal
+  input.nix                   fcitx5 + 中文字体
+  nvidia.nix                  显卡驱动（只有真机 import）
+hosts/
+  vm/                         虚拟机：自动登录 + VM 调参
+  fabler/                     真机：configurationLimit + NVIDIA
+home/
+  fabler/default.nix          home-manager：~/.config 里的东西
+flake.lock                    版本锁，nix 生成，必须提交
 ```
 
-将来加真机时，只多一个 `hosts/fabler/` 目录，共用同样的 `modules/`。
+判断某个配置写在哪，只有两条规则：
 
-## 第一步：装 Nix（只在这一步需要联网）
+1. **换一台机器还成立吗？** 成立就进 `modules/`
+2. **是这台机器独有的硬件事实吗？** 是就进 `hosts/<机器>/`
+
+## 验证（不下载、不构建，几秒出结果）
 
 ```bash
-curl -fsSL https://install.determinate.systems/nix | sh -s -- install
+nix eval .#nixosConfigurations.vm.config.system.build.toplevel.drvPath
 ```
 
-不冲突：它只管 `/nix`，你的 Arch 和 pacman 完全不动。撤销：
-`sudo /nix/nix-installer uninstall`。
+这一条能抓出 99% 的配置错误：选项名拼错、类型不对、模块冲突。
 
-## 第二步：生成版本锁
-
-```bash
-cd ~/workspace/nixos-config
-git init && git add -A && git commit -m "init"
-nix flake lock
-```
-
-## 第三步：构建并启动 VM
+## VM
 
 ```bash
 nix build .#nixosConfigurations.vm.config.system.build.vm
 ./result/bin/run-nixos-vm
 ```
 
-第一次会下载几十 GB 的闭包；之后改配置重启只要几秒，因为包都缓存了。
+第一次会下载几十 GB 的闭包，之后改配置重启只要几秒（包都缓存了）。
 
-## 三个必踩的坑
+进桌面后先确认三件事：GDM 自动登录 → niri 起来 → `Mod+T` 打开 ghostty。
 
-1. **flake 只认 git 已追踪的文件。** 新建或改过的文件如果没 `git add`，
-   nix 根本看不见，改了配置却没生效就是这个原因。
-2. **往配置里加文件之后要 `git add`**，不只是保存。
-3. **图形加速**：`virtio-vga-gl` 依赖宿主的 `virglrenderer`，已经装了。
-   如果 VM 里桌面起不来，先临时去掉这两行 qemu.options，确认是图形问题还是配置问题。
+## 真机
 
-## 下一步该往里加什么
+**第 0 步是生成硬件文件**，`hosts/fabler/hardware-configuration.nix` 现在是占位：
 
-| 想加的东西 | 大概长什么样 |
-|---|---|
-| 桌面环境 | `services.desktopManager.plasma6.enable` 或 `programs.niri.enable = true` |
-| NVIDIA 驱动 | `hardware.nvidia.open = true` + `services.xserver.videoDrivers` |
-| 中文输入法 | `i18n.inputMethod.enable = "fcitx5"` |
-| Steam / 游戏 | `programs.steam.enable = true` + `hardware.graphics.enable32Bit` |
-| 密钥 | agenix，按 age 公钥加密，VM 和真机各一份 |
-| 分区声明化 | disko，把 ESP 大小、swap 都写进配置 |
+```bash
+# 在 live ISO 里
+sudo nixos-generate-config --root /mnt
+# 把生成的 /mnt/etc/nixos/hardware-configuration.nix 拷回仓库，覆盖占位文件
+git add -A && git commit -m "fabler: 真实 hardware-configuration"
+```
 
-## 装真机时的完整流程
+然后：
 
 ```bash
 nix run github:nix-community/nixos-anywhere -- \
   --flake .#fabler --target-host root@<IP>
 ```
 
-前提：`hosts/fabler/` 已存在，且里面的 hardware-configuration.nix 与真机一致。
 **这会抹掉整块盘。**
+
+## 四个必踩的坑
+
+1. **flake 只认 git 已追踪的文件。** 新建文件后不 `git add`，nix 会报 `path does not exist`，而 `ls` 明明能看到。
+2. **`autoLogin` 只能写进 host 文件。** 它是全局选项，写进 `modules/` 会让真机也免密登录。
+3. **NVIDIA 绝不能进 VM 的 import。** VM 没有那块卡，配了会让 niri 黑屏退出。
+4. **`/boot` 会满。** ESP 只有 1022M，`configurationLimit = 10` 是保命的，删掉它迟早进不去回滚菜单。
+
+## 下一步可以加什么
+
+| 想加的东西 | 落点 |
+|---|---|
+| ghostty / niri 的配置文件 | `home/fabler/default.nix` 的 `xdg.configFile` |
+| Steam、gamemode、gamescope | 新建 `modules/gaming.nix`，只在真机 import |
+| waybar、主题、字体替换 | 纯用户级配置，不影响系统构建 |
+| 密钥管理（agenix） | 等真有需要加密的东西 |
+| 分区声明化（disko） | 等第二次装真机 |

@@ -1,17 +1,40 @@
 {
-  description = "fabler 的 NixOS —— 最小可跑骨架";
+  description = "fabler 的 NixOS 配置";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  };
 
-  outputs = { self, nixpkgs, ... }: {
-    nixosConfigurations.vm = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        ./hosts/vm/configuration.nix
-        ./hosts/vm/hardware-configuration.nix
-      ];
+    # 用户级配置（~/.config 里的东西）交给 home-manager 管，
+    # 它的版本必须和 nixpkgs 对齐，所以 follows 而不是各锁各的。
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
+
+  outputs = { self, nixpkgs, home-manager, ... }:
+    let
+      system = "x86_64-linux";
+
+      # 一台机器 = hosts/<名字>/ + 同样的 modules/，差别只在 import 了哪些模块
+      mkHost = host: nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ./hosts/${host}/configuration.nix
+
+          home-manager.nixosModules.home-manager
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.users.fabler = import ./home/fabler;
+          }
+        ];
+      };
+    in
+    {
+      nixosConfigurations = {
+        vm = mkHost "vm";
+        fabler = mkHost "fabler";
+      };
+    };
 }

@@ -1,0 +1,20 @@
+{ config, lib, pkgs, ... }:
+{
+  imports = [
+    ./hardware-configuration.nix
+    ../../modules/base.nix
+    ../../modules/desktop.nix
+    ../../modules/input.nix
+    ../../modules/nvidia.nix
+  ];
+
+  networking.hostName = "fabler";
+
+  # ESP 只有 1022M，而每代 kernel+initrd（含 NVIDIA）约 70–90MB。
+  # 不限制代数，几个月后就会把 /boot 写满、连回滚菜单都进不去。
+  boot.loader.systemd-boot.configurationLimit = 10;
+
+  environment.systemPackages = with pkgs; [
+    pciutils usbutils lm_sensors
+  ];
+}
