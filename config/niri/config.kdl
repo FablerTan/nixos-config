@@ -378,6 +378,10 @@ binds {
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal" { spawn "@TERMINAL@"; }
     Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
+    // 输入法切换。Wayland 下合成器不会把 Ctrl+Space 转发给 fcitx5，
+    // 所以要在这一层自己绑：直接调 fcitx5 的 IPC 切一下激活状态。
+    // 代价是 Ctrl+Space 从此不再传给应用（VSCode 之类的补全键需要另改）。
+    Ctrl+Space { spawn-sh "fcitx5-remote -t"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
