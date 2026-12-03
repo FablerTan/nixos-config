@@ -47,21 +47,32 @@ ping -c1 nixos.org
 
 先分清两件事：**GitHub 基本是硬门槛**——flake 的 nixpkgs 输入是 `github:NixOS/nixpkgs`，开机时要现场从 github.com 拉 tarball，国内直连经常断；`cache.nixos.org` 一般连得上（Cloudflare），只是慢。所以「靠国内镜像绕开代理」这条路走不通，装机时最好有一个能用的代理。
 
-**方式一：旁路由做透明代理（推荐）**
+**方式一：旁路由做透明代理（本次走这条）**
 
-把本机的**默认网关和 DNS 都指向旁路由**，剩下的交给它，nix 完全不需要环境变量。
+思路一句话：把本机的**默认网关和 DNS 都指向旁路由**，剩下的它自己按规则分流；nix 完全不需要环境变量，`cache.nixos.org` 和 github 都当普通流量处理。
+
+先查清三件事：
 
 ```bash
-ip a                      # 记下网卡名和本网段，比如 192.168.1.0/24
-ip route                  # 看现在的默认网关是谁
-sudo nmtui                # 编辑连接 → IPv4 → 手动 → 网关和 DNS 都填旁路由 IP
+ip -4 a                    # 本机地址/网段，比如 192.168.1.23/24
+ip route | grep default    # 现在的默认网关（主路由）
+ip neigh                   # 邻居表，旁路由通常在这里能看见
 ```
 
-先临时试一下（不改连接配置，重启即恢复）：
+`*.*.*.2` / `*.*.*.254` 这类地址一般是旁路由；拿不准就去主路由的 DHCP 客户端列表里核对。
+
+DNS 用 NetworkManager 改，**不要手改 `/etc/resolv.conf`**——那是 NM 生成的文件，随时会被覆盖：
+
+```bash
+nmcli -t -f NAME con show --active        # 拿连接名，例如 "Wired connection 1"
+sudo nmcli con mod "<连接名>" ipv4.dns 192.168.1.2 ipv4.ignore-auto-dns yes
+sudo nmcli con up "<连接名>"
+```
+
+网关这一句只能手工加（DHCP 模式下 NetworkManager 不允许指定网关，`ipv4.gateway` 只对静态地址生效）：
 
 ```bash
 sudo ip route replace default via 192.168.1.2
-echo 'nameserver 192.168.1.2' | sudo tee /etc/resolv.conf
 ```
 
 然后**三条都通才能往下走**：
@@ -73,6 +84,8 @@ git ls-remote https://github.com/NixOS/nixpkgs HEAD >/dev/null && echo GIT-OK
 ```
 
 前两条要出 `200`。第三条是重点：它模拟的正是 flake 拉输入的动作，只 ping 通不算数。
+
+> 这套是临时的：网卡重连或重启就回主路由，撑过装机那 30 分钟足够了。想固化成静态地址，用 `nmtui` 填一个 **DHCP 池之外**的 IP（池是 `.100–.199` 就挑 `.240`），网关和 DNS 都填旁路由。
 
 **方式二：只有 HTTP/SOCKS 端口，没有透明代理**
 
