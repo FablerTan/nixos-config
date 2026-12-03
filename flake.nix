@@ -10,9 +10,14 @@
       url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    deepseek-harness = {
+      url = "github:Moraxyc/deepseek-harness.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, ... }:
+  outputs = { self, nixpkgs, home-manager, ... }@inputs:
     let
       system = "x86_64-linux";
 
@@ -21,6 +26,9 @@
         inherit system;
         modules = [
           ./hosts/${host}/configuration.nix
+          ./hosts/${host}/hardware-configuration.nix
+
+          { nixpkgs.overlays = [ inputs.deepseek-harness.overlays.default ]; }  
 
           home-manager.nixosModules.home-manager
           {
@@ -30,6 +38,9 @@
             # 改名为 *.hm-bak 而不是让整个激活失败——激活失败会连带
             # 所有包和所有配置文件都不落地，症状非常隐蔽。
             home-manager.backupFileExtension = "hm-bak";
+
+            home-manager.extraSpecialArgs = { inherit inputs; };
+
             home-manager.users.fabler = import ./home/fabler;
           }
         ];

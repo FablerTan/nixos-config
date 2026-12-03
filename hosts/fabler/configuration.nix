@@ -23,4 +23,11 @@
   environment.systemPackages = with pkgs; [
     pciutils usbutils lm_sensors
   ];
+
+  nix.settings.extra-substituters = [
+    "https://deepseek-harness-nix.cachix.org"
+  ];
+  nix.settings.extra-trusted-public-keys = [
+    "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
+  ];
 }

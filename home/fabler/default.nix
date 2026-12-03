@@ -1,11 +1,19 @@
-{ config, lib, pkgs, osConfig, ... }:
+{ config, lib, pkgs, osConfig, inputs, ... }:
 {
+  imports = [ inputs.deepseek-harness.homeModules.default ];
+ 
   home.username = "fabler";
   home.homeDirectory = "/home/fabler";
   home.stateVersion = "26.11";   # 同 system.stateVersion：定下后不要改
 
   # nodejs_24 是 DSH 的运行环境（engines 要求 ^24.22.3，nixpkgs 正好 24.22.3）
-  home.packages = with pkgs; [ ripgrep fd jq btop nodejs_24 ];
+  home.packages = with pkgs; [ 
+    ripgrep fd jq btop nodejs_24 gh
+    inputs.deepseek-harness.packages.${pkgs.system}.dsh
+  ];
+  # gh：GitHub CLI。之前终端里能跑只是 DSH 运行时把它临时塞进了 PATH，
+  # 系统闭包里并没有，所以普通终端会 command not found。
+  # 登录凭据存在 ~/.config/gh（含 token），属敏感数据，不进配置也不入库。
 
   # DSH 用 npm 装到用户目录，不放进系统闭包：它更新频繁，锁进 Nix store 就得
   # 天天改 hash。Nix store 里的 npm 前缀是只读的，所以必须把前缀指到 home 下，
@@ -47,5 +55,22 @@
       [GroupOrder]
       0=Default
     '';
+  };
+
+  programs.dsh = {
+    # 如果之前没有启用 CLI，这里可以不启用，桌面版独立于 CLI
+    # enable = true; 
+
+    desktop.enable = true; # 启用官方桌面应用
+  
+    # 可选：明确指定使用官方桌面版
+    desktop.package = pkgs.dsh.dsh-desktop-official;
+  
+    # 可选：为桌面版配置一个专门的 profile
+    # desktop.profile = "nix-desktop";
+    # profiles.desktop = {
+    #   bundles = [ pkgs.dsh.bundles.notification ];
+    #   mode = "managed";
+    # };
   };
 }
